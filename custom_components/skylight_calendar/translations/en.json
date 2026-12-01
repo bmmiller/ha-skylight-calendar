@@ -1,0 +1,39 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Connect to Skylight",
+        "description": "Sign in with the email and password you use for the Skylight app. If you only sign in with Google or Apple, first set a password with \"Forgot password\" on the Skylight login screen.",
+        "data": {
+          "email": "Email",
+          "password": "Password"
+        }
+      },
+      "frame": {
+        "title": "Choose a household",
+        "description": "Your account has more than one Skylight frame. Choose the one to add.",
+        "data": {
+          "frame_id": "Household"
+        }
+      },
+      "reauth_confirm": {
+        "title": "Sign in to Skylight again",
+        "description": "Skylight no longer accepts the saved password for {email}. Enter the current password.",
+        "data": {
+          "password": "Password"
+        }
+      }
+    },
+    "error": {
+      "invalid_auth": "Skylight rejected the email or password.",
+      "cannot_connect": "Could not reach Skylight. Try again later.",
+      "no_frames": "This Skylight account has no frames.",
+      "frame_not_found": "This account no longer has access to the household that was set up.",
+      "unknown": "Unexpected error. Check the Home Assistant log."
+    },
+    "abort": {
+      "already_configured": "This household is already set up.",
+      "reauth_successful": "Signed in again successfully."
+    }
+  }
+}
