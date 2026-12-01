@@ -79,3 +79,7 @@ python3.13 -m venv .venv
 .venv/bin/python -m pytest
 .venv/bin/ruff check . && .venv/bin/ruff format --check .
 ```
+
+## License
+
+Public domain ([The Unlicense](LICENSE)): copy, modify and use it for anything, no conditions.
