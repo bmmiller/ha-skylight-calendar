@@ -7,6 +7,7 @@ A Home Assistant custom integration (installable through HACS) that shows your S
 grocery and to-do lists as Home Assistant **to-do lists**. You can view each list, add items,
 check them off or back on, rename them, and delete them, from the Home Assistant app, the
 **To-do lists** panel, dashboards, automations or Assist ("add milk to my Grocery List").
+It also shows your Skylight **calendar** in Home Assistant's Calendar panel.
 
 Changes made in the Skylight app or on the frame show up in Home Assistant within about a minute.
 
@@ -20,6 +21,9 @@ Changes made in the Skylight app or on the frame show up in Home Assistant withi
 - Supported actions: add, check off / uncheck, rename, delete, and **Clear completed**
   (deletes every checked-off item in one request; this removes them from Skylight too).
 - Lists you create in Skylight later appear automatically.
+- A calendar entity, `calendar.<household>_calendar`, with every event on the Skylight frame
+  (read-only). Its state is **on** while an event is happening, and its attributes describe the
+  current or next event, so it works with calendar triggers in automations.
 - If Skylight stops accepting your password, Home Assistant asks you to sign in again.
 
 ## Requirements
@@ -49,6 +53,9 @@ Copy `custom_components/skylight_calendar` from this repository into your Home A
   or type in the box to add one.
 - **Dashboard card**: add a **To-do list** card and pick the Skylight list entity.
 - **Assist**: "Add eggs to my Grocery List".
+- **Calendar panel** (sidebar): the Skylight calendar appears alongside your other calendars.
+  Use the `calendar.get_events` action to read events in scripts, or a **Calendar** trigger
+  ("when an event starts") in automations.
 - **Automations / scripts**: use the `todo.add_item`, `todo.update_item`, `todo.remove_item`
   and `todo.get_items` actions, for example:
 
@@ -68,6 +75,8 @@ Copy `custom_components/skylight_calendar` from this repository into your Home A
 - Item sections (e.g. "Dairy") are not shown, and moving items within a list is not supported.
 - The integration polls Skylight every 60 seconds, and refreshes immediately after any change
   you make from Home Assistant.
+- Calendar events are refreshed every 5 minutes; the Calendar panel fetches the range you are
+  viewing directly from Skylight. Events can't be created or edited from Home Assistant yet.
 
 ## Development
 

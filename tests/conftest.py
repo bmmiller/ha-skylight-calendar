@@ -11,7 +11,7 @@ from typing import Any
 from unittest.mock import AsyncMock, patch
 
 import pytest
-from pyskylight import Frame, ListItem, SkylightList
+from pyskylight import CalendarEvent, Frame, ListItem, SkylightList
 
 # Make `custom_components` importable from the repository root
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -63,6 +63,15 @@ class FakeSkylight:
         self.delete_list_item = AsyncMock(side_effect=self._delete_one)
         self.delete_list_items = AsyncMock(side_effect=self._delete_many)
         self.close = AsyncMock()
+        #: Raw calendar_event resources returned for any date range
+        self.events: list[dict[str, Any]] = []
+        self.get_calendar_events = AsyncMock(side_effect=self._get_events)
+
+    async def _get_events(
+        self, frame_id: str, date_min: str, date_max: str, *, timezone: str | None = None
+    ) -> list[CalendarEvent]:
+        assert frame_id == FRAME_ID
+        return [CalendarEvent.from_resource(r) for r in self.events]
 
     async def _get_frames(self) -> list[Frame]:
         return self.frames

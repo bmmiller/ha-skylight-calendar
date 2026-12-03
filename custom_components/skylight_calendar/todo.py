@@ -30,7 +30,7 @@ async def async_setup_entry(
     async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
     """Create a to-do entity for every Skylight list, including lists added later."""
-    coordinator = entry.runtime_data
+    coordinator = entry.runtime_data.lists
     known: set[str] = set()
 
     @callback
