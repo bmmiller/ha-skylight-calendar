@@ -15,6 +15,7 @@ from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, Upda
 from homeassistant.util import dt as dt_util
 from pyskylight import (
     AuthenticationError,
+    Category,
     NotAuthorizedError,
     Skylight,
     SkylightError,
@@ -22,7 +23,14 @@ from pyskylight import (
 )
 from pyskylight import CalendarEvent as SkylightEvent
 
-from .const import CALENDAR_LOOKAHEAD, CALENDAR_SCAN_INTERVAL, DOMAIN, LOGGER, SCAN_INTERVAL
+from .const import (
+    CALENDAR_LOOKAHEAD,
+    CALENDAR_SCAN_INTERVAL,
+    DOMAIN,
+    LOGGER,
+    RANGE_CACHE_SECONDS,
+    SCAN_INTERVAL,
+)
 
 
 @dataclass
@@ -118,9 +126,32 @@ def to_ha_event(event: SkylightEvent) -> CalendarEvent | None:
     )
 
 
+@dataclass(frozen=True)
+class SkylightCalendarItem:
+    """A converted event plus the Skylight categories (profiles) it belongs to."""
+
+    event: CalendarEvent
+    category_ids: frozenset[str]
+
+
+@dataclass
+class CalendarData:
+    """Upcoming events and the frame's categories, keyed by category id."""
+
+    items: list[SkylightCalendarItem]
+    categories: dict[str, Category]
+
+
+def _category_ids(event: SkylightEvent) -> frozenset[str]:
+    ids = set(event.category_ids)
+    if event.category_id:
+        ids.add(event.category_id)
+    return frozenset(str(i) for i in ids)
+
+
 async def fetch_events(
     client: Skylight, frame_id: str, time_zone: str, start: datetime, end: datetime
-) -> list[CalendarEvent]:
+) -> list[SkylightCalendarItem]:
     """Fetch events overlapping [start, end) and convert them, sorted by start.
 
     The query is padded by a day on each side (the API takes dates, and treats
@@ -128,24 +159,30 @@ async def fetch_events(
     """
     date_min = (dt_util.as_local(start).date() - timedelta(days=1)).isoformat()
     date_max = (dt_util.as_local(end).date() + timedelta(days=2)).isoformat()
-    events = await client.get_calendar_events(frame_id, date_min, date_max, timezone=time_zone)
+    events = await client.get_calendar_events(
+        frame_id, date_min, date_max, timezone=time_zone, include=["categories"]
+    )
 
-    result: list[CalendarEvent] = []
+    result: list[SkylightCalendarItem] = []
     seen: set[str] = set()
     for skylight_event in events:
         ha_event = to_ha_event(skylight_event)
         if ha_event is None or (ha_event.uid and ha_event.uid in seen):
             continue
         if ha_event.end_datetime_local > start and ha_event.start_datetime_local < end:
-            result.append(ha_event)
+            result.append(SkylightCalendarItem(ha_event, _category_ids(skylight_event)))
             if ha_event.uid:
                 seen.add(ha_event.uid)
-    result.sort(key=lambda e: e.start_datetime_local)
+    result.sort(key=lambda item: item.event.start_datetime_local)
     return result
 
 
-class SkylightCalendarCoordinator(DataUpdateCoordinator[list[CalendarEvent]]):
-    """Keeps the upcoming events, used for the calendar entity's current/next event."""
+class SkylightCalendarCoordinator(DataUpdateCoordinator[CalendarData]):
+    """Upcoming events and categories, plus a short cache for calendar range queries.
+
+    Every calendar entity (one per category) asks for the same range when the
+    Calendar panel opens; the cache turns those into a single Skylight request.
+    """
 
     config_entry: SkylightConfigEntry
 
@@ -166,19 +203,49 @@ class SkylightCalendarCoordinator(DataUpdateCoordinator[list[CalendarEvent]]):
         )
         self.client = client
         self.frame_id = frame_id
+        self._range_cache: dict[tuple[datetime, datetime], tuple[float, asyncio.Task]] = {}
 
-    async def _async_update_data(self) -> list[CalendarEvent]:
-        """Fetch events from the start of today through the lookahead window."""
+    async def _async_update_data(self) -> CalendarData:
+        """Fetch categories and events from the start of today through the lookahead."""
         start = dt_util.start_of_local_day()
         try:
-            return await fetch_events(
-                self.client,
-                self.frame_id,
-                self.hass.config.time_zone,
-                start,
-                start + CALENDAR_LOOKAHEAD,
+            categories, items = await asyncio.gather(
+                self.client.get_categories(self.frame_id),
+                fetch_events(
+                    self.client,
+                    self.frame_id,
+                    self.hass.config.time_zone,
+                    start,
+                    start + CALENDAR_LOOKAHEAD,
+                ),
             )
         except (AuthenticationError, NotAuthorizedError) as err:
             raise ConfigEntryAuthFailed(f"Skylight rejected the credentials: {err}") from err
         except (SkylightError, aiohttp.ClientError, TimeoutError) as err:
             raise UpdateFailed(f"Error fetching Skylight calendar: {err}") from err
+        self._range_cache.clear()
+        return CalendarData(items=items, categories={str(c.id): c for c in categories})
+
+    async def async_items_in_range(
+        self, start: datetime, end: datetime
+    ) -> list[SkylightCalendarItem]:
+        """Events in a range, shared between entities for RANGE_CACHE_SECONDS."""
+        now = self.hass.loop.time()
+        key = (start, end)
+        cached = self._range_cache.get(key)
+        if cached is None or cached[0] < now:
+            for stale in [k for k, (expiry, _) in self._range_cache.items() if expiry < now]:
+                del self._range_cache[stale]
+            task = self.hass.async_create_task(
+                fetch_events(self.client, self.frame_id, self.hass.config.time_zone, start, end),
+                eager_start=True,
+            )
+            self._range_cache[key] = (now + RANGE_CACHE_SECONDS, task)
+            cached = self._range_cache[key]
+        try:
+            return await asyncio.shield(cached[1])
+        except Exception:
+            # Don't keep a failed fetch around for other callers
+            if self._range_cache.get(key, (0, None))[1] is cached[1]:
+                del self._range_cache[key]
+            raise

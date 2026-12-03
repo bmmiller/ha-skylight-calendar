@@ -16,3 +16,6 @@ CALENDAR_SCAN_INTERVAL = timedelta(minutes=5)
 
 #: How far ahead the calendar coordinator looks for the current/next event.
 CALENDAR_LOOKAHEAD = timedelta(days=31)
+
+#: How long one calendar range query is shared between the per-category calendar entities.
+RANGE_CACHE_SECONDS = 60

@@ -11,6 +11,7 @@ from freezegun.api import FrozenDateTimeFactory
 from homeassistant.components.calendar import DOMAIN as CALENDAR_DOMAIN
 from homeassistant.const import ATTR_ENTITY_ID
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers import entity_registry as er
 from homeassistant.util import dt as dt_util
 from pyskylight import CalendarEvent as SkylightEvent
 from pytest_homeassistant_custom_component.common import MockConfigEntry, async_fire_time_changed
@@ -25,12 +26,33 @@ TZ = "America/Chicago"
 CHI = ZoneInfo(TZ)
 
 
-def ev(eid: str, summary: str, starts_at: str, ends_at: str | None, **attrs: Any) -> dict:
-    """A raw calendar_event resource."""
-    return {
+def ev(
+    eid: str,
+    summary: str,
+    starts_at: str | None,
+    ends_at: str | None,
+    categories: list[str] | None = None,
+    **attrs: Any,
+) -> dict:
+    """A raw calendar_event resource, optionally tagged with category ids."""
+    resource: dict[str, Any] = {
         "id": eid,
         "type": "calendar_event",
         "attributes": {"summary": summary, "starts_at": starts_at, "ends_at": ends_at, **attrs},
+    }
+    if categories is not None:
+        resource["relationships"] = {
+            "categories": {"data": [{"type": "category", "id": c} for c in categories]}
+        }
+    return resource
+
+
+def cat(cid: str, label: str, color: str | None, profile: bool) -> dict:
+    """A raw category resource."""
+    return {
+        "id": cid,
+        "type": "category",
+        "attributes": {"label": label, "color": color, "linked_to_profile": profile},
     }
 
 
@@ -119,11 +141,21 @@ async def entry(
     hass: HomeAssistant, tz, fake_skylight: FakeSkylight, entry_data, freezer: FrozenDateTimeFactory
 ) -> MockConfigEntry:
     freezer.move_to(datetime(2026, 12, 5, 9, 30, tzinfo=CHI))
+    fake_skylight.categories = [
+        cat("1", "Alex", "#4A84E6", True),
+        cat("2", "Sam", "f63922", True),  # color without '#'
+        cat("3", "Pat", "#F8CC50", True),  # profile with no events
+        cat("4", "Team Games", "#123456", False),  # non-profile category with events
+        cat("5", "Archived", "#000000", False),  # non-profile category without events
+    ]
     fake_skylight.events = [
-        ev("10", "Dentist", "2026-12-05T15:00:00Z", "2026-12-05T16:00:00Z"),  # 9:00-10:00 local
-        ev("11", "Soccer", "2026-12-05T23:00:00Z", "2026-12-06T00:30:00Z"),  # 17:00-18:30 local
-        ev("12", "Trip", "2026-12-07T00:00:00Z", "2026-12-09T00:00:00Z", all_day=True),
-        ev("13", "Cancelled", "2026-12-05T18:00:00Z", None, status="cancelled"),
+        # 9:00-10:00 local, Alex
+        ev("10", "Dentist", "2026-12-05T15:00:00Z", "2026-12-05T16:00:00Z", ["1"]),
+        # 17:00-18:30 local, Alex and Sam
+        ev("11", "Soccer", "2026-12-05T23:00:00Z", "2026-12-06T00:30:00Z", ["1", "2"]),
+        ev("12", "Trip", "2026-12-07T00:00:00Z", "2026-12-09T00:00:00Z", [], all_day=True),
+        ev("13", "Cancelled", "2026-12-05T18:00:00Z", None, ["1"], status="cancelled"),
+        ev("14", "Big Game", "2026-12-06T01:00:00Z", "2026-12-06T03:00:00Z", ["4"]),
     ]
     entry = MockConfigEntry(domain=DOMAIN, unique_id=FRAME_ID, data=entry_data, title="Home")
     entry.add_to_hass(hass)
@@ -165,12 +197,13 @@ async def test_get_events_action(
     assert [(e["summary"], e["start"], e["end"]) for e in events] == [
         ("Dentist", "2026-12-05T09:00:00-06:00", "2026-12-05T10:00:00-06:00"),
         ("Soccer", "2026-12-05T17:00:00-06:00", "2026-12-05T18:30:00-06:00"),
+        ("Big Game", "2026-12-05T19:00:00-06:00", "2026-12-05T21:00:00-06:00"),
         ("Trip", "2026-12-07", "2026-12-09"),
     ]
-    # Query padded by a day each side, with the HA time zone
+    # Query padded by a day each side, with the HA time zone and categories side-loaded
     args = fake_skylight.get_calendar_events.await_args
     assert args.args == (FRAME_ID, "2026-12-04", "2026-12-12")
-    assert args.kwargs == {"timezone": TZ}
+    assert args.kwargs == {"timezone": TZ, "include": ["categories"]}
 
 
 async def test_get_events_trims_to_range(hass: HomeAssistant, entry: MockConfigEntry) -> None:
@@ -185,4 +218,79 @@ async def test_get_events_trims_to_range(hass: HomeAssistant, entry: MockConfigE
         blocking=True,
         return_response=True,
     )
-    assert [e["summary"] for e in result[CAL]["events"]] == ["Soccer"]
+    assert [e["summary"] for e in result[CAL]["events"]] == ["Soccer", "Big Game"]
+
+
+# ---------------------------------------------------------------- per-category calendars
+
+CATEGORY_CALS = {
+    "calendar.home_alex": "#4A84E6",
+    "calendar.home_sam": "#F63922",
+    "calendar.home_pat": "#F8CC50",
+    "calendar.home_team_games": "#123456",
+}
+
+
+async def test_category_calendars_and_colors(hass: HomeAssistant, entry: MockConfigEntry) -> None:
+    registry = er.async_get(hass)
+    for entity_id, color in CATEGORY_CALS.items():
+        reg = registry.async_get(entity_id)
+        assert reg is not None, entity_id
+        assert reg.options["calendar"]["color"] == color
+    assert hass.states.get("calendar.home_other_events") is not None
+    # Non-profile category with no events gets no calendar
+    assert hass.states.get("calendar.home_archived") is None
+    # Combined calendar has no default color
+    assert "calendar" not in registry.async_get(CAL).options
+
+
+async def _events(hass: HomeAssistant, entity_id: str) -> list[str]:
+    result = await hass.services.async_call(
+        CALENDAR_DOMAIN,
+        "get_events",
+        {
+            ATTR_ENTITY_ID: entity_id,
+            "start_date_time": "2026-12-05T00:00:00-06:00",
+            "end_date_time": "2026-12-10T00:00:00-06:00",
+        },
+        blocking=True,
+        return_response=True,
+    )
+    return [e["summary"] for e in result[entity_id]["events"]]
+
+
+async def test_events_split_by_category(hass: HomeAssistant, entry: MockConfigEntry) -> None:
+    assert await _events(hass, "calendar.home_alex") == ["Dentist", "Soccer"]
+    assert await _events(hass, "calendar.home_sam") == ["Soccer"]
+    assert await _events(hass, "calendar.home_pat") == []
+    assert await _events(hass, "calendar.home_team_games") == ["Big Game"]
+    assert await _events(hass, "calendar.home_other_events") == ["Trip"]
+
+
+async def test_category_state(hass: HomeAssistant, entry: MockConfigEntry) -> None:
+    assert hass.states.get("calendar.home_alex").state == "on"  # Dentist now
+    sam = hass.states.get("calendar.home_sam")
+    assert (sam.state, sam.attributes["message"]) == ("off", "Soccer")
+    assert hass.states.get("calendar.home_pat").state == "off"
+
+
+async def test_range_query_shared_between_calendars(
+    hass: HomeAssistant, entry: MockConfigEntry, fake_skylight: FakeSkylight
+) -> None:
+    fake_skylight.get_calendar_events.reset_mock()
+    for entity_id in [CAL, *CATEGORY_CALS, "calendar.home_other_events"]:
+        await _events(hass, entity_id)
+    assert fake_skylight.get_calendar_events.await_count == 1
+
+
+async def test_new_category_appears(
+    hass: HomeAssistant,
+    entry: MockConfigEntry,
+    fake_skylight: FakeSkylight,
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    fake_skylight.categories.append(cat("6", "Robin", "#00AA00", True))
+    freezer.tick(timedelta(minutes=6))
+    async_fire_time_changed(hass, dt_util.utcnow())
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert hass.states.get("calendar.home_robin") is not None

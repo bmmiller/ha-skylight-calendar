@@ -21,9 +21,19 @@ Changes made in the Skylight app or on the frame show up in Home Assistant withi
 - Supported actions: add, check off / uncheck, rename, delete, and **Clear completed**
   (deletes every checked-off item in one request; this removes them from Skylight too).
 - Lists you create in Skylight later appear automatically.
-- A calendar entity, `calendar.<household>_calendar`, with every event on the Skylight frame
-  (read-only). Its state is **on** while an event is happening, and its attributes describe the
-  current or next event, so it works with calendar triggers in automations.
+- Calendars that mirror Skylight's colors and profiles (read-only). Home Assistant colors whole
+  calendars rather than single events, so each Skylight category gets its own calendar, created
+  in that category's Skylight color:
+  - one per family-member profile, e.g. `calendar.<household>_alex`;
+  - one per other Skylight category that has events (e.g. a synced team schedule);
+  - **Other events** for events without a category;
+  - **Calendar** with every event, for automations. Uncheck it in the Calendar panel if you
+    show the per-profile calendars, or you'll see each event twice.
+
+  An event that belongs to several profiles appears in each of their calendars. A calendar's
+  state is **on** while one of its events is happening, and its attributes describe the current
+  or next event, so it works with calendar triggers in automations. You can change a calendar's
+  color in its entity settings.
 - If Skylight stops accepting your password, Home Assistant asks you to sign in again.
 
 ## Requirements
