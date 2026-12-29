@@ -45,10 +45,12 @@
       "init": {
         "title": "Skylight options",
         "data": {
-          "sync_calendar": "Sync the Skylight calendar"
+          "sync_calendar": "Sync the Skylight calendar",
+          "completed_limit": "Checked-off items to show per list"
         },
         "data_description": {
-          "sync_calendar": "Turning this off removes the Skylight calendar entities, including their colors and other settings. Lists are not affected."
+          "sync_calendar": "Turning this off removes the Skylight calendar entities, including their colors and other settings. Lists are not affected.",
+          "completed_limit": "Skylight keeps every checked-off item, and lists with thousands open slowly. Home Assistant shows the most recently added ones, up to this number (0 hides them). \"Clear completed\" only deletes the ones shown."
         }
       }
     }

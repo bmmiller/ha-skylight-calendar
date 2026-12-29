@@ -62,6 +62,8 @@ class FakeSkylight:
         self.update_list_item = AsyncMock(side_effect=self._update)
         self.delete_list_item = AsyncMock(side_effect=self._delete_one)
         self.delete_list_items = AsyncMock(side_effect=self._delete_many)
+        #: Raw GET requests (what the list coordinator uses)
+        self.request = AsyncMock(side_effect=self._request)
         self.close = AsyncMock()
         #: Raw calendar_event resources returned for any date range
         self.events: list[dict[str, Any]] = []
@@ -85,6 +87,43 @@ class FakeSkylight:
     async def _get_categories(self, frame_id: str) -> list[Category]:
         assert frame_id == FRAME_ID
         return [Category.from_resource(r) for r in self.categories]
+
+    def _raw_list(self, list_id: str) -> dict[str, Any]:
+        data = self.lists[list_id]
+        return {
+            "data": {"id": list_id, "type": "list", "attributes": {"label": data["label"]}},
+            "included": [
+                {
+                    "id": iid,
+                    "type": "list_item",
+                    "attributes": {
+                        "label": lbl,
+                        "status": status,
+                        # Later items were added later
+                        "created_at": f"2026-11-{1 + n % 28:02d}T{n // 28 % 24:02d}:00:00Z"
+                        if len(i) < 4
+                        else i[3],
+                    },
+                }
+                for n, i in enumerate(data["items"])
+                for iid, lbl, status in [i[:3]]
+            ],
+            "meta": {"sections": []},
+        }
+
+    async def _request(self, method: str, path: str, **kwargs: Any) -> Any:
+        assert method == "GET"
+        prefix = f"/api/frames/{FRAME_ID}/lists"
+        assert path.startswith(prefix), path
+        rest = path[len(prefix) :]
+        if not rest:
+            return {
+                "data": [
+                    {"id": lid, "type": "list", "attributes": {"label": d["label"]}}
+                    for lid, d in self.lists.items()
+                ]
+            }
+        return self._raw_list(rest.lstrip("/"))
 
     async def _get_frames(self) -> list[Frame]:
         return self.frames

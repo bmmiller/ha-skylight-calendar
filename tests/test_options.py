@@ -76,7 +76,7 @@ async def test_turning_calendar_off_removes_everything(
     await _set_option(hass, entry, False)
 
     assert entry.state is ConfigEntryState.LOADED
-    assert entry.options == {"sync_calendar": False}
+    assert entry.options == {"sync_calendar": False, "completed_limit": 50}
     assert _calendar_entities(hass, entry) == []
     assert hass.states.async_entity_ids("calendar") == []
     # No leftover records from which Home Assistant would restore old settings
@@ -114,3 +114,30 @@ async def test_options_form_shows_current_value(
     schema = result["data_schema"].schema
     key = next(k for k in schema if k == "sync_calendar")
     assert key.default() is False
+
+
+async def test_completed_limit_option(
+    hass: HomeAssistant, fake_skylight: FakeSkylight, entry_data
+) -> None:
+    fake_skylight.lists["100"]["items"] = [
+        [f"c{n}", f"Old {n}", "completed", f"2026-01-01T00:00:{n:02d}Z"] for n in range(10)
+    ]
+    entry = await _setup(hass, entry_data)
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {"sync_calendar": True, "completed_limit": 2}
+    )
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    await hass.async_block_till_done()
+    assert entry.options == {"sync_calendar": True, "completed_limit": 2}
+    items = await hass.services.async_call(
+        "todo",
+        "get_items",
+        {"entity_id": "todo.skylight_grocery_list"},
+        blocking=True,
+        return_response=True,
+    )
+    assert [i["summary"] for i in items["todo.skylight_grocery_list"]["items"]] == [
+        "Old 9",
+        "Old 8",
+    ]

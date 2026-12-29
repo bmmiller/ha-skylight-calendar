@@ -67,6 +67,10 @@ Copy `custom_components/skylight_calendar` from this repository into your Home A
   Skylight Calendar → Configure**. Turning it off stops fetching calendar data and removes the
   calendar entities together with any settings you gave them (names, colors, hidden state);
   turning it back on recreates them in their Skylight colors. Lists are always synced.
+- **Checked-off items to show per list** (default 50, under **Configure**): Skylight keeps every
+  checked-off item, and a list with thousands of them opens slowly. Home Assistant shows the
+  unchecked items plus the most recently added checked-off ones, up to this number (0 hides
+  them). **Clear completed** only deletes the checked-off items that are shown.
 
 ## Using it
 
@@ -96,8 +100,8 @@ Copy `custom_components/skylight_calendar` from this repository into your Home A
   completed items. Home Assistant shows them under *Completed*; **Clear completed** deletes them
   from Skylight permanently.
 - Item sections (e.g. "Dairy") are not shown, and moving items within a list is not supported.
-- The integration polls Skylight every 60 seconds, and refreshes immediately after any change
-  you make from Home Assistant.
+- The integration polls Skylight every 60 seconds. Changes you make in Home Assistant show at
+  once, and the changed list is re-fetched from Skylight in the background a moment later.
 - Calendar events are refreshed every 5 minutes; the Calendar panel fetches the range you are
   viewing directly from Skylight. Events can't be created or edited from Home Assistant yet.
 

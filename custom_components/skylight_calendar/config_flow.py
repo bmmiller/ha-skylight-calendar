@@ -18,6 +18,9 @@ from homeassistant.core import callback
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.selector import (
     BooleanSelector,
+    NumberSelector,
+    NumberSelectorConfig,
+    NumberSelectorMode,
     SelectOptionDict,
     SelectSelector,
     SelectSelectorConfig,
@@ -28,11 +31,14 @@ from homeassistant.helpers.selector import (
 from pyskylight import AuthenticationError, Frame, PasswordAuth, Skylight, SkylightError
 
 from .const import (
+    CONF_COMPLETED_LIMIT,
     CONF_FRAME_ID,
     CONF_SYNC_CALENDAR,
+    DEFAULT_COMPLETED_LIMIT,
     DEFAULT_SYNC_CALENDAR,
     DOMAIN,
     LOGGER,
+    MAX_COMPLETED_LIMIT,
 )
 
 USER_SCHEMA = vol.Schema(
@@ -178,14 +184,28 @@ class SkylightOptionsFlow(OptionsFlow):
     """Change settings after setup. Saving reloads the integration."""
 
     async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
-        """Choose whether to sync the Skylight calendar."""
+        """Calendar sync, and how many checked-off list items to show."""
         if user_input is not None:
+            user_input[CONF_COMPLETED_LIMIT] = int(user_input[CONF_COMPLETED_LIMIT])
             return self.async_create_entry(data=user_input)
 
-        current = self.config_entry.options.get(CONF_SYNC_CALENDAR, DEFAULT_SYNC_CALENDAR)
+        options = self.config_entry.options
         return self.async_show_form(
             step_id="init",
             data_schema=vol.Schema(
-                {vol.Required(CONF_SYNC_CALENDAR, default=current): BooleanSelector()}
+                {
+                    vol.Required(
+                        CONF_SYNC_CALENDAR,
+                        default=options.get(CONF_SYNC_CALENDAR, DEFAULT_SYNC_CALENDAR),
+                    ): BooleanSelector(),
+                    vol.Required(
+                        CONF_COMPLETED_LIMIT,
+                        default=options.get(CONF_COMPLETED_LIMIT, DEFAULT_COMPLETED_LIMIT),
+                    ): NumberSelector(
+                        NumberSelectorConfig(
+                            min=0, max=MAX_COMPLETED_LIMIT, step=1, mode=NumberSelectorMode.BOX
+                        )
+                    ),
+                }
             ),
         )
