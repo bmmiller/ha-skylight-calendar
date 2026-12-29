@@ -6,7 +6,11 @@
         "description": "Sign in with the email and password you use for the Skylight app. If you only sign in with Google or Apple, first set a password with \"Forgot password\" on the Skylight login screen.",
         "data": {
           "email": "Email",
-          "password": "Password"
+          "password": "Password",
+          "sync_calendar": "Sync the Skylight calendar"
+        },
+        "data_description": {
+          "sync_calendar": "Show Skylight calendar events as Home Assistant calendars, one per family member. Lists are always synced. You can change this later under Configure."
         }
       },
       "frame": {
@@ -34,6 +38,19 @@
     "abort": {
       "already_configured": "This household is already set up.",
       "reauth_successful": "Signed in again successfully."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Skylight options",
+        "data": {
+          "sync_calendar": "Sync the Skylight calendar"
+        },
+        "data_description": {
+          "sync_calendar": "Turning this off removes the Skylight calendar entities, including their colors and other settings. Lists are not affected."
+        }
+      }
     }
   }
 }

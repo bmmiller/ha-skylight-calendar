@@ -7,10 +7,17 @@ from typing import Any
 
 import aiohttp
 import voluptuous as vol
-from homeassistant.config_entries import ConfigFlow, ConfigFlowResult
+from homeassistant.config_entries import (
+    ConfigEntry,
+    ConfigFlow,
+    ConfigFlowResult,
+    OptionsFlow,
+)
 from homeassistant.const import CONF_EMAIL, CONF_PASSWORD
+from homeassistant.core import callback
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.selector import (
+    BooleanSelector,
     SelectOptionDict,
     SelectSelector,
     SelectSelectorConfig,
@@ -20,7 +27,13 @@ from homeassistant.helpers.selector import (
 )
 from pyskylight import AuthenticationError, Frame, PasswordAuth, Skylight, SkylightError
 
-from .const import CONF_FRAME_ID, DOMAIN, LOGGER
+from .const import (
+    CONF_FRAME_ID,
+    CONF_SYNC_CALENDAR,
+    DEFAULT_SYNC_CALENDAR,
+    DOMAIN,
+    LOGGER,
+)
 
 USER_SCHEMA = vol.Schema(
     {
@@ -28,6 +41,7 @@ USER_SCHEMA = vol.Schema(
         vol.Required(CONF_PASSWORD): TextSelector(
             TextSelectorConfig(type=TextSelectorType.PASSWORD)
         ),
+        vol.Required(CONF_SYNC_CALENDAR, default=DEFAULT_SYNC_CALENDAR): BooleanSelector(),
     }
 )
 
@@ -44,6 +58,7 @@ class SkylightConfigFlow(ConfigFlow, domain=DOMAIN):
     def __init__(self) -> None:
         """Initialize the flow."""
         self._credentials: dict[str, str] = {}
+        self._options: dict[str, Any] = {}
         self._frames: list[Frame] = []
 
     async def _fetch_frames(self, email: str, password: str) -> tuple[list[Frame], str | None]:
@@ -79,6 +94,9 @@ class SkylightConfigFlow(ConfigFlow, domain=DOMAIN):
                     CONF_EMAIL: user_input[CONF_EMAIL],
                     CONF_PASSWORD: user_input[CONF_PASSWORD],
                 }
+                self._options = {
+                    CONF_SYNC_CALENDAR: user_input.get(CONF_SYNC_CALENDAR, DEFAULT_SYNC_CALENDAR)
+                }
                 self._frames = frames
                 if len(frames) == 1:
                     return await self._create_entry(frames[0])
@@ -110,7 +128,14 @@ class SkylightConfigFlow(ConfigFlow, domain=DOMAIN):
         return self.async_create_entry(
             title=_frame_title(frame),
             data={**self._credentials, CONF_FRAME_ID: frame.id},
+            options=self._options,
         )
+
+    @staticmethod
+    @callback
+    def async_get_options_flow(config_entry: ConfigEntry) -> SkylightOptionsFlow:
+        """Settings that can be changed after setup (Configure button)."""
+        return SkylightOptionsFlow()
 
     async def async_step_reauth(self, entry_data: Mapping[str, Any]) -> ConfigFlowResult:
         """Start re-authentication when Skylight rejects the stored credentials."""
@@ -146,4 +171,21 @@ class SkylightConfigFlow(ConfigFlow, domain=DOMAIN):
             ),
             description_placeholders={"email": entry.data[CONF_EMAIL]},
             errors=errors,
+        )
+
+
+class SkylightOptionsFlow(OptionsFlow):
+    """Change settings after setup. Saving reloads the integration."""
+
+    async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """Choose whether to sync the Skylight calendar."""
+        if user_input is not None:
+            return self.async_create_entry(data=user_input)
+
+        current = self.config_entry.options.get(CONF_SYNC_CALENDAR, DEFAULT_SYNC_CALENDAR)
+        return self.async_show_form(
+            step_id="init",
+            data_schema=vol.Schema(
+                {vol.Required(CONF_SYNC_CALENDAR, default=current): BooleanSelector()}
+            ),
         )

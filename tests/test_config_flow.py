@@ -22,7 +22,20 @@ async def test_single_frame_creates_entry(hass: HomeAssistant, fake_skylight: Fa
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert result["title"] == "Home"
     assert result["data"] == {**CREDS, "frame_id": FRAME_ID}
+    assert result["options"] == {"sync_calendar": True}  # default
     assert result["result"].unique_id == FRAME_ID
+
+
+async def test_calendar_sync_can_be_turned_off_during_setup(
+    hass: HomeAssistant, fake_skylight: FakeSkylight
+) -> None:
+    result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": SOURCE_USER})
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {**CREDS, "sync_calendar": False}
+    )
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert result["data"] == {**CREDS, "frame_id": FRAME_ID}  # option is not stored in data
+    assert result["options"] == {"sync_calendar": False}
 
 
 async def test_multiple_frames_asks_which(hass: HomeAssistant, fake_skylight: FakeSkylight) -> None:

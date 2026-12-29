@@ -60,6 +60,14 @@ Changes made in the Skylight app or on the frame show up in Home Assistant withi
 Copy `custom_components/skylight_calendar` from this repository into your Home Assistant
 `config/custom_components/` folder, restart, then add the integration as in step 5.
 
+## Settings
+
+- **Sync the Skylight calendar** (on by default): creates the calendar entities described above.
+  Set it while adding the integration, or later under **Settings → Devices & services →
+  Skylight Calendar → Configure**. Turning it off stops fetching calendar data and removes the
+  calendar entities together with any settings you gave them (names, colors, hidden state);
+  turning it back on recreates them in their Skylight colors. Lists are always synced.
+
 ## Using it
 
 - **To-do lists panel** (sidebar): open *Grocery List* to see unchecked items, tick items off,

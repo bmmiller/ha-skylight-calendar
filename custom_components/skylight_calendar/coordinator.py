@@ -38,7 +38,7 @@ class SkylightData:
     """Runtime data for a config entry."""
 
     lists: SkylightCoordinator
-    calendar: SkylightCalendarCoordinator
+    calendar: SkylightCalendarCoordinator | None
 
 
 type SkylightConfigEntry = ConfigEntry[SkylightData]

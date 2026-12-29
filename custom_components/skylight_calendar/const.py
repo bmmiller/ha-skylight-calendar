@@ -8,6 +8,10 @@ LOGGER: Logger = getLogger(__package__)
 
 CONF_FRAME_ID = "frame_id"
 
+#: Option: create calendar entities from the Skylight calendar (lists are always synced)
+CONF_SYNC_CALENDAR = "sync_calendar"
+DEFAULT_SYNC_CALENDAR = True
+
 #: Default name of the device that groups the entities; entity names are prefixed with it
 #: ("Skylight Grocery List", "Skylight Alex"). Users can rename it.
 DEVICE_NAME = "Skylight"
