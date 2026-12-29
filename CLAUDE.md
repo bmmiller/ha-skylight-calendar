@@ -2,6 +2,10 @@
 
 Home Assistant custom integration (HACS) `skylight_calendar`: exposes Skylight grocery/to-do lists as `todo` entities, built on the `pyskylight` library.
 
+## Versioning
+
+Calendar versioning `YYYY.MM.X` in `custom_components/skylight_calendar/manifest.json` (two-digit month, X from 1 each month; e.g. `2026.12.1`, `2027.01.1`). Changing it on `main` makes the Release workflow publish `v<version>`. Earlier releases used `0.x.y`.
+
 ## Commits
 
 Commit as `bmmiller <bmmiller@gmail.com>` (set with `git config user.name` / `user.email` in this repo).

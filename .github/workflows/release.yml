@@ -55,4 +55,21 @@ jobs:
             echo "Release $TAG already exists; nothing to do."
             exit 0
           fi
+          # Calendar versioning: vYYYY.MM.X, two-digit month, X from 1
+          if ! [[ "$TAG" =~ ^v[0-9]{4}\.(0[1-9]|1[0-2])\.[1-9][0-9]*$ ]]; then
+            echo "::error::$TAG is not vYYYY.MM.X (e.g. v2026.12.1)"
+            exit 1
+          fi
+          # Must be newer than the latest release, compared the way HACS does
+          latest=$(gh release list --exclude-drafts --exclude-pre-releases --limit 1 --json tagName --jq '.[0].tagName // ""')
+          if [ -n "$latest" ]; then
+            pip install --quiet awesomeversion
+            python3 - "$TAG" "$latest" <<'PY' || exit 1
+          import sys
+          from awesomeversion import AwesomeVersion
+          new, old = (AwesomeVersion(v.lstrip("v")) for v in sys.argv[1:])
+          if not new > old:
+              sys.exit(f"::error::{sys.argv[1]} is not newer than the latest release {sys.argv[2]}")
+          PY
+          fi
           gh release create "$TAG" --target "$GITHUB_SHA" --title "$TAG" --generate-notes
