@@ -1,17 +1,22 @@
 """Calendar platform for Skylight Calendar.
 
 Home Assistant colors whole calendars, not single events, so Skylight's
-profiles and categories each become their own calendar entity, created with
-the category's Skylight color:
+profiles and categories become calendar entities, created with the category's
+Skylight color. Every event is placed in exactly one of them, so showing all
+of them in the Calendar panel shows each event once:
 
-- ``Calendar``: every event (handy for automations)
-- one calendar per family-member profile, and per other category that has events
-- ``Other events``: events without any category
+1. the first family-member profile on the event (in Skylight's profile order);
+   events for several people list everyone in the title, e.g. "Camp (Alex, Sam)";
+2. otherwise its first other category (e.g. a synced team calendar);
+3. otherwise ``Skylight other events``.
+
+``Skylight all events`` additionally holds every event, for automations. It is
+hidden by default on new installs, as showing it duplicates every event.
 """
 
 from __future__ import annotations
 
-from collections.abc import Callable
+import dataclasses
 from datetime import datetime
 
 import aiohttp
@@ -26,6 +31,7 @@ from pyskylight import AuthenticationError, NotAuthorizedError, SkylightError
 
 from .const import DOMAIN
 from .coordinator import (
+    CalendarData,
     SkylightCalendarCoordinator,
     SkylightCalendarItem,
     SkylightConfigEntry,
@@ -49,6 +55,26 @@ def _color(value: str | None) -> str | None:
     return None
 
 
+def placement(item: SkylightCalendarItem, data: CalendarData) -> tuple[str, list[str]]:
+    """Where an event goes, and the names of the people on it (in profile order)."""
+    categories = data.categories
+    ordered = [cid for cid in categories if cid in item.category_ids]
+    people = [cid for cid in ordered if categories[cid].linked_to_profile]
+    names = [categories[cid].label or cid for cid in people]
+    if people:
+        return people[0], names
+    if ordered:
+        return ordered[0], names
+    return UNCATEGORIZED, names
+
+
+def _titled(item: SkylightCalendarItem, names: list[str]) -> CalendarEvent:
+    """Name everyone on an event that belongs to several people."""
+    if len(names) < 2:
+        return item.event
+    return dataclasses.replace(item.event, summary=f"{item.event.summary} ({', '.join(names)})")
+
+
 async def async_setup_entry(
     hass: HomeAssistant,
     entry: SkylightConfigEntry,
@@ -63,8 +89,8 @@ async def async_setup_entry(
         data = coordinator.data
         wanted = [ALL, UNCATEGORIZED]
         wanted += [cid for cid, cat in data.categories.items() if cat.linked_to_profile]
-        used = {cid for item in data.items for cid in item.category_ids}
-        wanted += [cid for cid in data.categories if cid in used]
+        placed = {placement(item, data)[0] for item in data.items}
+        wanted += [cid for cid in data.categories if cid in placed]
         new = [key for key in dict.fromkeys(wanted) if key not in known]
         if new:
             known.update(new)
@@ -77,7 +103,8 @@ async def async_setup_entry(
 class SkylightCalendarEntity(CoordinatorEntity[SkylightCalendarCoordinator], CalendarEntity):
     """One Skylight calendar view: all events, one category, or uncategorized events."""
 
-    _attr_has_entity_name = True
+    # Plain names ("Alex") so the Calendar panel's list stays readable
+    _attr_has_entity_name = False
 
     def __init__(self, coordinator: SkylightCalendarCoordinator, key: str) -> None:
         """Initialize the entity. key is ALL, UNCATEGORIZED or a category id."""
@@ -93,10 +120,12 @@ class SkylightCalendarEntity(CoordinatorEntity[SkylightCalendarCoordinator], Cal
         if key == ALL:
             # Unique ID kept from the first calendar release
             self._attr_unique_id = f"{frame_id}_calendar"
-            self._attr_name = "Calendar"
+            self._attr_name = "Skylight all events"
+            # Showing it next to the others would duplicate every event
+            self._attr_entity_registry_visible_default = False
         elif key == UNCATEGORIZED:
             self._attr_unique_id = f"{frame_id}_calendar_uncategorized"
-            self._attr_name = "Other events"
+            self._attr_name = "Skylight other events"
         else:
             category = coordinator.data.categories[key]
             self._attr_unique_id = f"{frame_id}_calendar_category_{key}"
@@ -104,12 +133,15 @@ class SkylightCalendarEntity(CoordinatorEntity[SkylightCalendarCoordinator], Cal
             # Only used when the entity is first registered; users can recolor it
             self._attr_initial_color = _color(category.color)
 
-    def _matches(self) -> Callable[[SkylightCalendarItem], bool]:
-        if self._key == ALL:
-            return lambda item: True
-        if self._key == UNCATEGORIZED:
-            return lambda item: not item.category_ids
-        return lambda item: self._key in item.category_ids
+    def _events(self, items: list[SkylightCalendarItem]) -> list[CalendarEvent]:
+        """This calendar's events, titled with everyone on shared events."""
+        data = self.coordinator.data
+        result = []
+        for item in items:
+            key, names = placement(item, data)
+            if self._key in (ALL, key):
+                result.append(_titled(item, names))
+        return result
 
     @callback
     def _handle_coordinator_update(self) -> None:
@@ -123,10 +155,9 @@ class SkylightCalendarEntity(CoordinatorEntity[SkylightCalendarCoordinator], Cal
     def event(self) -> CalendarEvent | None:
         """The event happening now, or else the next upcoming one."""
         now = dt_util.now()
-        matches = self._matches()
-        for item in self.coordinator.data.items:
-            if matches(item) and item.event.end_datetime_local > now:
-                return item.event
+        for event in self._events(self.coordinator.data.items):
+            if event.end_datetime_local > now:
+                return event
         return None
 
     async def async_get_events(
@@ -140,5 +171,4 @@ class SkylightCalendarEntity(CoordinatorEntity[SkylightCalendarCoordinator], Cal
             raise HomeAssistantError(f"Skylight rejected the credentials: {err}") from err
         except (SkylightError, aiohttp.ClientError, TimeoutError) as err:
             raise HomeAssistantError(f"Error fetching Skylight calendar: {err}") from err
-        matches = self._matches()
-        return [item.event for item in items if matches(item)]
+        return self._events(items)
