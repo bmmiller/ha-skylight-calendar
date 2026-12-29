@@ -102,6 +102,12 @@ python3.13 -m venv .venv
 .venv/bin/ruff check . && .venv/bin/ruff format --check .
 ```
 
+## Releasing
+
+Bump `version` in `custom_components/skylight_calendar/manifest.json` and push to `main`. The
+Release workflow runs the tests and, if they pass, publishes release `v<version>` (HACS offers
+releases as updates). Versions that already have a release are skipped.
+
 ## License
 
 Public domain ([The Unlicense](LICENSE)): copy, modify and use it for anything, no conditions.
