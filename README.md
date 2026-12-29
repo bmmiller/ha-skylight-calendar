@@ -114,12 +114,13 @@ python3.13 -m venv .venv
 
 ## Releasing
 
-Versions follow calendar versioning, **`YYYY.MM.X`**: the year, the two-digit month, and a
-number starting at 1 for each release in that month, e.g. `2026.12.1`, `2026.12.2`, `2027.01.1`.
+Versions follow calendar versioning, **`YYYY.M.X`**: the year, the month without zero padding,
+and a number starting at 1 for each release in that month, e.g. `2026.12.1`, `2026.12.2`,
+`2027.1.1`.
 
 Set `version` in `custom_components/skylight_calendar/manifest.json` and push to `main`. The
 Release workflow runs the tests and, if they pass, publishes release `v<version>` (HACS offers
-releases as updates). It refuses a version that isn't `YYYY.MM.X` or isn't newer than the latest
+releases as updates). It refuses a version that isn't `YYYY.M.X` or isn't newer than the latest
 release, and skips versions that already have a release.
 
 ## License

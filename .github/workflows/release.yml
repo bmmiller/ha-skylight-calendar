@@ -55,9 +55,9 @@ jobs:
             echo "Release $TAG already exists; nothing to do."
             exit 0
           fi
-          # Calendar versioning: vYYYY.MM.X, two-digit month, X from 1
-          if ! [[ "$TAG" =~ ^v[0-9]{4}\.(0[1-9]|1[0-2])\.[1-9][0-9]*$ ]]; then
-            echo "::error::$TAG is not vYYYY.MM.X (e.g. v2026.12.1)"
+          # Calendar versioning: vYYYY.M.X, month without zero padding, X from 1
+          if ! [[ "$TAG" =~ ^v[0-9]{4}\.([1-9]|1[0-2])\.[1-9][0-9]*$ ]]; then
+            echo "::error::$TAG is not vYYYY.M.X (e.g. v2026.12.1, v2027.1.1)"
             exit 1
           fi
           # Must be newer than the latest release, compared the way HACS does

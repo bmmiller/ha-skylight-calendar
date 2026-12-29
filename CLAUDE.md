@@ -4,7 +4,7 @@ Home Assistant custom integration (HACS) `skylight_calendar`: exposes Skylight g
 
 ## Versioning
 
-Calendar versioning `YYYY.MM.X` in `custom_components/skylight_calendar/manifest.json` (two-digit month, X from 1 each month; e.g. `2026.12.1`, `2027.01.1`). Changing it on `main` makes the Release workflow publish `v<version>`. Earlier releases used `0.x.y`.
+Calendar versioning `YYYY.M.X` in `custom_components/skylight_calendar/manifest.json` (month without zero padding, X from 1 each month; e.g. `2026.12.1`, `2027.1.1`, never `2027.01.1`). Changing it on `main` makes the Release workflow publish `v<version>`. Earlier releases used `0.x.y`.
 
 ## Commits
 
