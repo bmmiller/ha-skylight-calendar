@@ -18,7 +18,7 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from pyskylight import ListItemStatus, SkylightError
 
-from .const import DOMAIN
+from .const import DEVICE_NAME, DOMAIN
 from .coordinator import SkylightConfigEntry, SkylightCoordinator
 
 PARALLEL_UPDATES = 0
@@ -63,7 +63,7 @@ class SkylightTodoListEntity(CoordinatorEntity[SkylightCoordinator], TodoListEnt
         self._attr_name = coordinator.data[list_id].label or f"List {list_id}"
         self._attr_device_info = DeviceInfo(
             identifiers={(DOMAIN, frame_id)},
-            name=coordinator.config_entry.title,
+            name=DEVICE_NAME,
             manufacturer="Skylight",
             entry_type=DeviceEntryType.SERVICE,
         )

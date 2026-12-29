@@ -16,7 +16,7 @@ Changes made in the Skylight app or on the frame show up in Home Assistant withi
 
 ## What you get
 
-- One to-do entity per Skylight list, e.g. `todo.<household>_grocery_list`, `todo.<household>_costco`.
+- One to-do entity per Skylight list, e.g. `todo.skylight_grocery_list`, `todo.skylight_costco`.
 - The entity's state is the number of unchecked items.
 - Supported actions: add, check off / uncheck, rename, delete, and **Clear completed**
   (deletes every checked-off item in one request; this removes them from Skylight too).
@@ -25,13 +25,13 @@ Changes made in the Skylight app or on the frame show up in Home Assistant withi
   calendars rather than single events, so Skylight's profiles and categories become calendars,
   created in their Skylight color, and **every event is shown in exactly one of them**, so you can
   show them all in the Calendar panel without duplicates:
-  - one per family-member profile, e.g. `calendar.alex`. An event for several people goes in the
+  - one per family-member profile, e.g. `calendar.skylight_alex`. An event for several people goes in the
     first person's calendar (in Skylight's profile order) with everyone named in the title,
     e.g. "Pageant rehearsal (Alex, Sam)";
   - one per other Skylight category (e.g. a synced team schedule) for its events that have no
     person assigned;
-  - **Skylight other events** for events with neither;
-  - **Skylight all events** with every event, for automations. It is hidden by default; if you
+  - **Other events** for events with neither;
+  - **All events** with every event, for automations. It is hidden by default; if you
     show it in the Calendar panel, every event appears twice.
 
   A calendar's state is **on** while one of its events is happening, and its attributes describe
@@ -75,13 +75,15 @@ Copy `custom_components/skylight_calendar` from this repository into your Home A
   ```yaml
   action: todo.add_item
   target:
-    entity_id: todo.home_grocery_list
+    entity_id: todo.skylight_grocery_list
   data:
     item: Milk
   ```
 
 ## Notes
 
+- Entities belong to a device named **Skylight**, and their names start with it
+  ("Skylight Grocery List", "Skylight Alex"). Rename the device to change that prefix.
 - Skylight keeps checked-off items on the list, so a long-used list can hold hundreds of
   completed items. Home Assistant shows them under *Completed*; **Clear completed** deletes them
   from Skylight permanently.

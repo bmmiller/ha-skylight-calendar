@@ -19,7 +19,7 @@ from custom_components.skylight_calendar.const import DOMAIN
 
 from .conftest import FRAME_ID, GROCERY_ID, FakeSkylight
 
-GROCERY = "todo.home_grocery_list"
+GROCERY = "todo.skylight_grocery_list"
 
 
 @pytest.fixture
@@ -42,7 +42,7 @@ async def test_entities_and_items(hass: HomeAssistant, entry: MockConfigEntry) -
     assert entry.state is ConfigEntryState.LOADED
     # State is the number of unchecked items
     assert hass.states.get(GROCERY).state == "1"
-    assert hass.states.get("todo.home_to_do_list").state == "0"
+    assert hass.states.get("todo.skylight_to_do_list").state == "0"
     items = await _items(hass)
     assert [(i["summary"], i["status"]) for i in items] == [
         ("Strawberries", "needs_action"),
@@ -138,7 +138,7 @@ async def test_polling_picks_up_external_changes(
     await hass.async_block_till_done(wait_background_tasks=True)
     assert hass.states.get(GROCERY).state == "2"
     # A list created in Skylight appears without restarting
-    assert hass.states.get("todo.home_costco").state == "1"
+    assert hass.states.get("todo.skylight_costco").state == "1"
 
 
 async def test_auth_failure_starts_reauth(

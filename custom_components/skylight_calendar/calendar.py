@@ -8,9 +8,9 @@ of them in the Calendar panel shows each event once:
 1. the first family-member profile on the event (in Skylight's profile order);
    events for several people list everyone in the title, e.g. "Camp (Alex, Sam)";
 2. otherwise its first other category (e.g. a synced team calendar);
-3. otherwise ``Skylight other events``.
+3. otherwise ``Other events``.
 
-``Skylight all events`` additionally holds every event, for automations. It is
+``All events`` additionally holds every event, for automations. It is
 hidden by default on new installs, as showing it duplicates every event.
 """
 
@@ -29,7 +29,7 @@ from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from homeassistant.util import dt as dt_util
 from pyskylight import AuthenticationError, NotAuthorizedError, SkylightError
 
-from .const import DOMAIN
+from .const import DEVICE_NAME, DOMAIN
 from .coordinator import (
     CalendarData,
     SkylightCalendarCoordinator,
@@ -103,8 +103,8 @@ async def async_setup_entry(
 class SkylightCalendarEntity(CoordinatorEntity[SkylightCalendarCoordinator], CalendarEntity):
     """One Skylight calendar view: all events, one category, or uncategorized events."""
 
-    # Plain names ("Alex") so the Calendar panel's list stays readable
-    _attr_has_entity_name = False
+    # Shown as "<device> <name>", e.g. "Skylight Alex"
+    _attr_has_entity_name = True
 
     def __init__(self, coordinator: SkylightCalendarCoordinator, key: str) -> None:
         """Initialize the entity. key is ALL, UNCATEGORIZED or a category id."""
@@ -113,19 +113,19 @@ class SkylightCalendarEntity(CoordinatorEntity[SkylightCalendarCoordinator], Cal
         frame_id = coordinator.frame_id
         self._attr_device_info = DeviceInfo(
             identifiers={(DOMAIN, frame_id)},
-            name=coordinator.config_entry.title,
+            name=DEVICE_NAME,
             manufacturer="Skylight",
             entry_type=DeviceEntryType.SERVICE,
         )
         if key == ALL:
             # Unique ID kept from the first calendar release
             self._attr_unique_id = f"{frame_id}_calendar"
-            self._attr_name = "Skylight all events"
+            self._attr_name = "All events"
             # Showing it next to the others would duplicate every event
             self._attr_entity_registry_visible_default = False
         elif key == UNCATEGORIZED:
             self._attr_unique_id = f"{frame_id}_calendar_uncategorized"
-            self._attr_name = "Skylight other events"
+            self._attr_name = "Other events"
         else:
             category = coordinator.data.categories[key]
             self._attr_unique_id = f"{frame_id}_calendar_category_{key}"

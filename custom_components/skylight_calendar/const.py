@@ -8,6 +8,10 @@ LOGGER: Logger = getLogger(__package__)
 
 CONF_FRAME_ID = "frame_id"
 
+#: Default name of the device that groups the entities; entity names are prefixed with it
+#: ("Skylight Grocery List", "Skylight Alex"). Users can rename it.
+DEVICE_NAME = "Skylight"
+
 #: How often to poll Skylight for list changes made elsewhere (app, frame display).
 SCAN_INTERVAL = timedelta(seconds=60)
 
